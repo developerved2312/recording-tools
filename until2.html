@@ -1,0 +1,1617 @@
+
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+
+    <meta charset="UTF-8">
+
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+
+    <title>BlurCam - AI Background Blur</title>
+
+    <!-- MediaPipe Selfie Segmentation -->
+    <script src="https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/selfie_segmentation.js"></script>
+
+
+    <style>
+
+        /* =========================================
+           1. GLOBAL STYLING
+        ========================================= */
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+
+            font-family: Arial, sans-serif;
+
+            background: #10131c;
+
+            color: white;
+
+            min-height: 100vh;
+
+            display: flex;
+
+            justify-content: center;
+
+            align-items: center;
+
+            padding: 20px;
+
+        }
+
+
+        /* =========================================
+           2. APPLICATION CONTAINER
+        ========================================= */
+
+        .app {
+
+            width: 100%;
+
+            max-width: 900px;
+
+            background: #191e2b;
+
+            border: 1px solid #30384b;
+
+            border-radius: 18px;
+
+            padding: 25px;
+
+            box-shadow: 0 20px 60px rgba(0,0,0,0.3);
+
+        }
+
+
+        /* =========================================
+           3. HEADER
+        ========================================= */
+
+        .header {
+
+            display: flex;
+
+            justify-content: space-between;
+
+            align-items: center;
+
+            margin-bottom: 25px;
+
+        }
+
+        .header h1 {
+
+            font-size: 26px;
+
+            letter-spacing: -1px;
+
+        }
+
+        .header span {
+
+            color: #818cf8;
+
+        }
+
+        .status {
+
+            font-size: 12px;
+
+            color: #aaa;
+
+            background: #282e3e;
+
+            padding: 9px 14px;
+
+            border-radius: 20px;
+
+        }
+
+
+        /* =========================================
+           4. CAMERA PREVIEW
+        ========================================= */
+
+        .camera-container {
+
+            width: 100%;
+
+            aspect-ratio: 16 / 9;
+
+            background: #080b12;
+
+            border-radius: 12px;
+
+            overflow: hidden;
+
+            position: relative;
+
+        }
+
+        #outputCanvas {
+
+            width: 100%;
+
+            height: 100%;
+
+            display: block;
+
+            object-fit: contain;
+
+        }
+
+        .camera-message {
+
+            position: absolute;
+
+            inset: 0;
+
+            display: flex;
+
+            justify-content: center;
+
+            align-items: center;
+
+            flex-direction: column;
+
+            gap: 12px;
+
+            color: #9299aa;
+
+            pointer-events: none;
+
+        }
+
+        .camera-icon {
+
+            font-size: 48px;
+
+        }
+
+
+        /* =========================================
+           5. BUTTONS
+        ========================================= */
+
+        .controls {
+
+            margin-top: 22px;
+
+            display: flex;
+
+            flex-wrap: wrap;
+
+            gap: 12px;
+
+        }
+
+        button {
+
+            padding: 13px 19px;
+
+            border: none;
+
+            border-radius: 8px;
+
+            cursor: pointer;
+
+            font-size: 14px;
+
+            font-weight: bold;
+
+            transition: 0.2s;
+
+        }
+
+        button:hover {
+
+            opacity: 0.85;
+
+            transform: translateY(-2px);
+
+        }
+
+        button:disabled {
+
+            opacity: 0.4;
+
+            cursor: not-allowed;
+
+            transform: none;
+
+        }
+
+        .start-btn {
+
+            background: #6366f1;
+
+            color: white;
+
+        }
+
+        .stop-btn {
+
+            background: #dc4545;
+
+            color: white;
+
+        }
+
+        .blur-btn,
+        .pip-btn {
+
+            background: #252e43;
+
+            color: white;
+
+            border: 1px solid #48536c;
+
+        }
+
+
+        /* =========================================
+           6. SETTINGS
+        ========================================= */
+
+        .settings {
+
+            margin-top: 25px;
+
+            padding: 20px;
+
+            background: #222939;
+
+            border-radius: 10px;
+
+        }
+
+        .settings h3 {
+
+            font-size: 15px;
+
+            margin-bottom: 17px;
+
+        }
+
+        .setting-item {
+
+            margin-bottom: 18px;
+
+        }
+
+        .setting-item:last-child {
+
+            margin-bottom: 0;
+
+        }
+
+        .setting-label {
+
+            display: flex;
+
+            justify-content: space-between;
+
+            margin-bottom: 10px;
+
+            font-size: 13px;
+
+            color: #cbd5e1;
+
+        }
+
+        input[type="range"] {
+
+            width: 100%;
+
+            accent-color: #818cf8;
+
+            cursor: pointer;
+
+        }
+
+
+        /* =========================================
+           7. FOOTER
+        ========================================= */
+
+        .footer {
+
+            margin-top: 22px;
+
+            color: #818a9e;
+
+            font-size: 12px;
+
+            line-height: 1.7;
+
+        }
+
+
+        /* =========================================
+           8. HIDDEN VIDEO ELEMENTS
+        ========================================= */
+
+        #cameraVideo,
+        #pipVideo {
+
+            position: fixed;
+
+            width: 1px;
+
+            height: 1px;
+
+            opacity: 0;
+
+            pointer-events: none;
+
+        }
+
+
+        /* =========================================
+           9. RESPONSIVE DESIGN
+        ========================================= */
+
+        @media (max-width: 600px) {
+
+            .app {
+
+                padding: 16px;
+
+            }
+
+            .header h1 {
+
+                font-size: 21px;
+
+            }
+
+            button {
+
+                flex: 1;
+
+                min-width: 120px;
+
+            }
+
+        }
+
+    </style>
+
+</head>
+
+
+<body>
+
+
+    <!-- =========================================
+         MAIN APPLICATION
+    ========================================= -->
+
+    <div class="app">
+
+
+        <!-- HEADER -->
+
+        <div class="header">
+
+            <h1>Blur<span>Cam.</span></h1>
+
+            <div class="status" id="status">
+
+                Camera Offline
+
+            </div>
+
+        </div>
+
+
+        <!-- CAMERA PREVIEW -->
+
+        <div class="camera-container">
+
+            <canvas id="outputCanvas"></canvas>
+
+            <div class="camera-message" id="cameraMessage">
+
+                <div class="camera-icon">📷</div>
+
+                <p>Your camera preview will appear here</p>
+
+            </div>
+
+        </div>
+
+
+        <!-- CAMERA CONTROLS -->
+
+        <div class="controls">
+
+            <button class="start-btn" id="startBtn">
+
+                Start Camera
+
+            </button>
+
+
+            <button class="stop-btn" id="stopBtn" disabled>
+
+                Stop Camera
+
+            </button>
+
+
+            <button class="blur-btn" id="blurBtn" disabled>
+
+                Disable Blur
+
+            </button>
+
+
+            <button class="pip-btn" id="pipBtn" disabled>
+
+                Floating Camera
+
+            </button>
+
+        </div>
+
+
+        <!-- CAMERA SETTINGS -->
+
+        <div class="settings">
+
+            <h3>Camera Settings</h3>
+
+
+            <!-- BACKGROUND BLUR -->
+
+            <div class="setting-item">
+
+                <div class="setting-label">
+
+                    <span>Background Blur Intensity</span>
+
+                    <span id="blurValue">16px</span>
+
+                </div>
+
+                <input
+                    type="range"
+                    id="blurSlider"
+                    min="0"
+                    max="30"
+                    value="16"
+                >
+
+            </div>
+
+
+            <!-- EDGE SOFTNESS -->
+
+            <div class="setting-item">
+
+                <div class="setting-label">
+
+                    <span>Edge Softness</span>
+
+                    <span id="edgeValue">2.5px</span>
+
+                </div>
+
+                <input
+                    type="range"
+                    id="edgeSlider"
+                    min="0"
+                    max="6"
+                    step="0.5"
+                    value="2.5"
+                >
+
+            </div>
+
+
+            <!-- TEMPORAL SMOOTHING -->
+
+            <div class="setting-item">
+
+                <div class="setting-label">
+
+                    <span>Mask Stability</span>
+
+                    <span id="stabilityValue">30%</span>
+
+                </div>
+
+                <input
+                    type="range"
+                    id="stabilitySlider"
+                    min="0"
+                    max="80"
+                    value="30"
+                >
+
+            </div>
+
+        </div>
+
+
+        <!-- FOOTER -->
+
+        <div class="footer">
+
+            AI Background Blur powered by MediaPipe.
+
+            Your camera feed is processed locally in your browser.
+
+        </div>
+
+
+    </div>
+
+
+    <!-- =========================================
+         VIDEO ELEMENTS
+    ========================================= -->
+
+    <video id="cameraVideo" autoplay muted playsinline></video>
+
+    <video id="pipVideo" autoplay muted playsinline></video>
+
+
+
+    <!-- =========================================
+         JAVASCRIPT
+    ========================================= -->
+
+    <script>
+
+
+        // =========================================
+        // 1. GET HTML ELEMENTS
+        // =========================================
+
+        const cameraVideo = document.getElementById("cameraVideo");
+
+        const pipVideo = document.getElementById("pipVideo");
+
+        const outputCanvas = document.getElementById("outputCanvas");
+
+        const ctx = outputCanvas.getContext("2d");
+
+        const startBtn = document.getElementById("startBtn");
+
+        const stopBtn = document.getElementById("stopBtn");
+
+        const blurBtn = document.getElementById("blurBtn");
+
+        const pipBtn = document.getElementById("pipBtn");
+
+        const blurSlider = document.getElementById("blurSlider");
+
+        const edgeSlider = document.getElementById("edgeSlider");
+
+        const stabilitySlider = document.getElementById("stabilitySlider");
+
+        const blurValue = document.getElementById("blurValue");
+
+        const edgeValue = document.getElementById("edgeValue");
+
+        const stabilityValue = document.getElementById("stabilityValue");
+
+        const status = document.getElementById("status");
+
+        const cameraMessage = document.getElementById("cameraMessage");
+
+
+        // =========================================
+        // 2. APPLICATION VARIABLES
+        // =========================================
+
+        let cameraStream = null;
+
+        let pipStream = null;
+
+        let segmentation = null;
+
+        let isCameraRunning = false;
+
+        let isBlurEnabled = true;
+
+        let isProcessing = false;
+
+        let animationId = null;
+
+        let blurAmount = 16;
+
+        let edgeSoftness = 2.5;
+
+        let temporalSmoothing = 0.30;
+
+        let previousMask = null;
+
+        let lastFrameTime = 0;
+
+
+        // =========================================
+        // 3. INTERNAL CANVASES
+        // =========================================
+
+        // These canvases are used for separate
+        // foreground, background and mask rendering.
+
+        const backgroundCanvas = document.createElement("canvas");
+
+        const foregroundCanvas = document.createElement("canvas");
+
+        const maskCanvas = document.createElement("canvas");
+
+        const featherCanvas = document.createElement("canvas");
+
+
+        const backgroundCtx = backgroundCanvas.getContext("2d");
+
+        const foregroundCtx = foregroundCanvas.getContext("2d");
+
+        const maskCtx = maskCanvas.getContext("2d");
+
+        const featherCtx = featherCanvas.getContext("2d");
+
+
+        // Disable image smoothing where possible.
+
+        ctx.imageSmoothingEnabled = true;
+
+        ctx.imageSmoothingQuality = "high";
+
+
+
+        // =========================================
+        // 4. INITIALIZE MEDIAPIPE
+        // =========================================
+
+        function initializeSegmentation() {
+
+            segmentation = new SelfieSegmentation({
+
+                locateFile: function(file) {
+
+                    return "https://cdn.jsdelivr.net/npm/@mediapipe/selfie_segmentation/" + file;
+
+                }
+
+            });
+
+
+            // Model 1 uses the landscape segmentation model.
+
+            segmentation.setOptions({
+
+                modelSelection: 1,
+
+                selfieMode: true
+
+            });
+
+
+            // Receive AI segmentation results.
+
+            segmentation.onResults(function(results) {
+
+                drawCameraFrame(results);
+
+            });
+
+        }
+
+
+
+        // =========================================
+        // 5. RESIZE INTERNAL CANVASES
+        // =========================================
+
+        function resizeProcessingCanvases(width, height) {
+
+            const canvases = [
+
+                backgroundCanvas,
+
+                foregroundCanvas,
+
+                maskCanvas,
+
+                featherCanvas
+
+            ];
+
+
+            canvases.forEach(function(canvas) {
+
+                if (
+
+                    canvas.width !== width ||
+
+                    canvas.height !== height
+
+                ) {
+
+                    canvas.width = width;
+
+                    canvas.height = height;
+
+                }
+
+            });
+
+        }
+
+
+
+        // =========================================
+        // 6. START CAMERA
+        // =========================================
+
+        async function startCamera() {
+
+            try {
+
+                status.innerText = "Requesting Camera...";
+
+
+                // Request webcam access.
+
+                cameraStream = await navigator.mediaDevices.getUserMedia({
+
+                    video: {
+
+                        width: {
+
+                            ideal: 1280
+
+                        },
+
+                        height: {
+
+                            ideal: 720
+
+                        },
+
+                        frameRate: {
+
+                            ideal: 30,
+
+                            max: 30
+
+                        },
+
+                        facingMode: "user"
+
+                    },
+
+                    audio: false
+
+                });
+
+
+                cameraVideo.srcObject = cameraStream;
+
+
+                // Wait for the video to become ready.
+
+                await new Promise(function(resolve) {
+
+                    if (cameraVideo.readyState >= 2) {
+
+                        resolve();
+
+                    }
+
+                    else {
+
+                        cameraVideo.onloadedmetadata = resolve;
+
+                    }
+
+                });
+
+
+                await cameraVideo.play();
+
+
+                // Match canvas size with camera resolution.
+
+                outputCanvas.width = cameraVideo.videoWidth;
+
+                outputCanvas.height = cameraVideo.videoHeight;
+
+
+                resizeProcessingCanvases(
+
+                    outputCanvas.width,
+
+                    outputCanvas.height
+
+                );
+
+
+                // Initialize MediaPipe only once.
+
+                if (!segmentation) {
+
+                    initializeSegmentation();
+
+                }
+
+
+                isCameraRunning = true;
+
+                isProcessing = false;
+
+                previousMask = null;
+
+
+                // Update the interface.
+
+                cameraMessage.style.display = "none";
+
+                status.innerText = "Camera Active";
+
+                startBtn.disabled = true;
+
+                stopBtn.disabled = false;
+
+                blurBtn.disabled = false;
+
+                pipBtn.disabled = false;
+
+
+                // Start processing camera frames.
+
+                processCamera();
+
+
+                // Generate a video stream from processed canvas.
+
+                pipStream = outputCanvas.captureStream(30);
+
+                pipVideo.srcObject = pipStream;
+
+                await pipVideo.play();
+
+
+            }
+
+            catch(error) {
+
+                console.error("Camera Error:", error);
+
+                status.innerText = "Camera Error";
+
+                stopCamera();
+
+                alert(
+
+                    "Unable to start camera. Please check browser permissions and try again."
+
+                );
+
+            }
+
+        }
+
+
+
+        // =========================================
+        // 7. PROCESS CAMERA FRAMES
+        // =========================================
+
+        async function processCamera() {
+
+            if (!isCameraRunning || isProcessing) {
+
+                return;
+
+            }
+
+
+            isProcessing = true;
+
+
+            try {
+
+                // Send the current video frame to MediaPipe.
+
+                await segmentation.send({
+
+                    image: cameraVideo
+
+                });
+
+            }
+
+            catch(error) {
+
+                console.error("AI Processing Error:", error);
+
+            }
+
+            finally {
+
+                isProcessing = false;
+
+            }
+
+
+            // Process the next frame.
+
+            if (isCameraRunning) {
+
+                animationId = requestAnimationFrame(processCamera);
+
+            }
+
+        }
+
+
+
+        // =========================================
+        // 8. DRAW NORMAL CAMERA
+        // =========================================
+
+        function drawNormalCamera(image) {
+
+            ctx.clearRect(
+
+                0,
+
+                0,
+
+                outputCanvas.width,
+
+                outputCanvas.height
+
+            );
+
+
+            ctx.globalCompositeOperation = "source-over";
+
+            ctx.filter = "none";
+
+
+            ctx.drawImage(
+
+                image,
+
+                0,
+
+                0,
+
+                outputCanvas.width,
+
+                outputCanvas.height
+
+            );
+
+        }
+
+
+
+        // =========================================
+        // 9. ADVANCED BACKGROUND BLUR
+        // =========================================
+
+        function drawCameraFrame(results) {
+
+            if (!results || !results.image) {
+
+                return;
+
+            }
+
+
+            const width = outputCanvas.width;
+
+            const height = outputCanvas.height;
+
+
+            // -------------------------------------
+            // STEP A: NORMAL CAMERA MODE
+            // -------------------------------------
+
+            if (!isBlurEnabled) {
+
+                drawNormalCamera(results.image);
+
+                previousMask = null;
+
+                return;
+
+            }
+
+
+            // -------------------------------------
+            // STEP B: DRAW SEGMENTATION MASK
+            // -------------------------------------
+
+            maskCtx.clearRect(0, 0, width, height);
+
+            maskCtx.drawImage(
+
+                results.segmentationMask,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            // Read the mask pixel data.
+
+            const maskImage = maskCtx.getImageData(
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            const pixels = maskImage.data;
+
+
+            // Initialize previous frame mask.
+
+            if (
+
+                !previousMask ||
+
+                previousMask.length !== pixels.length / 4
+
+            ) {
+
+                previousMask = new Float32Array(
+
+                    pixels.length / 4
+
+                );
+
+            }
+
+
+            // -------------------------------------
+            // STEP C: REFINE SEGMENTATION MASK
+            // -------------------------------------
+
+            for (let i = 0; i < pixels.length; i += 4) {
+
+
+                // AI confidence for the foreground.
+
+                let confidence = pixels[i] / 255;
+
+
+                // Smooth foreground/background transition.
+
+                const lowerThreshold = 0.20;
+
+                const upperThreshold = 0.75;
+
+
+                let value = Math.max(
+
+                    0,
+
+                    Math.min(
+
+                        1,
+
+                        (confidence - lowerThreshold) /
+
+                        (upperThreshold - lowerThreshold)
+
+                    )
+
+                );
+
+
+                // Smoothstep interpolation.
+
+                value = value * value * (3 - 2 * value);
+
+
+                const pixelIndex = i / 4;
+
+
+                // Blend current mask with previous mask.
+
+                const smoothedValue =
+
+                    value * (1 - temporalSmoothing) +
+
+                    previousMask[pixelIndex] * temporalSmoothing;
+
+
+                previousMask[pixelIndex] = smoothedValue;
+
+
+                // Convert to alpha mask.
+
+                pixels[i] = 255;
+
+                pixels[i + 1] = 255;
+
+                pixels[i + 2] = 255;
+
+                pixels[i + 3] = Math.round(
+
+                    smoothedValue * 255
+
+                );
+
+            }
+
+
+            maskCtx.putImageData(maskImage, 0, 0);
+
+
+
+            // -------------------------------------
+            // STEP D: SOFTEN THE EDGES
+            // -------------------------------------
+
+            featherCtx.clearRect(0, 0, width, height);
+
+            featherCtx.filter =
+
+                `blur(${edgeSoftness}px)`;
+
+
+            featherCtx.drawImage(
+
+                maskCanvas,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            featherCtx.filter = "none";
+
+
+
+            // -------------------------------------
+            // STEP E: CREATE BLURRED BACKGROUND
+            // -------------------------------------
+
+            backgroundCtx.clearRect(0, 0, width, height);
+
+            backgroundCtx.globalCompositeOperation = "source-over";
+
+
+            backgroundCtx.filter =
+
+                `blur(${blurAmount}px)`;
+
+
+            backgroundCtx.drawImage(
+
+                results.image,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            backgroundCtx.filter = "none";
+
+
+
+            // -------------------------------------
+            // STEP F: EXTRACT SHARP FOREGROUND
+            // -------------------------------------
+
+            foregroundCtx.clearRect(0, 0, width, height);
+
+            foregroundCtx.globalCompositeOperation = "source-over";
+
+
+            // Draw original sharp camera image.
+
+            foregroundCtx.drawImage(
+
+                results.image,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            // Apply AI mask to the original image.
+
+            foregroundCtx.globalCompositeOperation =
+
+                "destination-in";
+
+
+            foregroundCtx.drawImage(
+
+                featherCanvas,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+
+            // -------------------------------------
+            // STEP G: COMBINE BOTH LAYERS
+            // -------------------------------------
+
+            ctx.clearRect(0, 0, width, height);
+
+            ctx.globalCompositeOperation = "source-over";
+
+
+            // Draw blurred background.
+
+            ctx.drawImage(
+
+                backgroundCanvas,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            // Draw sharp foreground on top.
+
+            ctx.drawImage(
+
+                foregroundCanvas,
+
+                0,
+
+                0,
+
+                width,
+
+                height
+
+            );
+
+
+            // Reset rendering properties.
+
+            ctx.globalCompositeOperation = "source-over";
+
+            ctx.filter = "none";
+
+        }
+
+
+
+        // =========================================
+        // 10. BLUR INTENSITY CONTROL
+        // =========================================
+
+        blurSlider.addEventListener("input", function() {
+
+            blurAmount = Number(this.value);
+
+            blurValue.innerText = blurAmount + "px";
+
+        });
+
+
+
+        // =========================================
+        // 11. EDGE SOFTNESS CONTROL
+        // =========================================
+
+        edgeSlider.addEventListener("input", function() {
+
+            edgeSoftness = Number(this.value);
+
+            edgeValue.innerText = edgeSoftness + "px";
+
+        });
+
+
+
+        // =========================================
+        // 12. MASK STABILITY CONTROL
+        // =========================================
+
+        stabilitySlider.addEventListener("input", function() {
+
+            temporalSmoothing = Number(this.value) / 100;
+
+            stabilityValue.innerText = this.value + "%";
+
+        });
+
+
+
+        // =========================================
+        // 13. ENABLE / DISABLE BLUR
+        // =========================================
+
+        blurBtn.addEventListener("click", function() {
+
+            isBlurEnabled = !isBlurEnabled;
+
+
+            if (isBlurEnabled) {
+
+                blurBtn.innerText = "Disable Blur";
+
+            }
+
+            else {
+
+                blurBtn.innerText = "Enable Blur";
+
+                previousMask = null;
+
+            }
+
+        });
+
+
+
+        // =========================================
+        // 14. FLOATING PICTURE-IN-PICTURE
+        // =========================================
+
+        pipBtn.addEventListener("click", async function() {
+
+            try {
+
+
+                // Check browser support.
+
+                if (!document.pictureInPictureEnabled) {
+
+                    alert(
+
+                        "Picture-in-Picture is not supported by your browser."
+
+                    );
+
+                    return;
+
+                }
+
+
+                // Close existing floating window.
+
+                if (document.pictureInPictureElement) {
+
+                    await document.exitPictureInPicture();
+
+                }
+
+                else {
+
+
+                    // Open the processed camera feed.
+
+                    await pipVideo.requestPictureInPicture();
+
+                }
+
+            }
+
+            catch(error) {
+
+                console.error("PiP Error:", error);
+
+                alert(
+
+                    "Unable to open floating camera. Please try again."
+
+                );
+
+            }
+
+        });
+
+
+
+        // =========================================
+        // 15. STOP CAMERA
+        // =========================================
+
+        function stopCamera() {
+
+
+            // Stop camera processing.
+
+            isCameraRunning = false;
+
+            isProcessing = false;
+
+
+            // Cancel animation loop.
+
+            if (animationId) {
+
+                cancelAnimationFrame(animationId);
+
+                animationId = null;
+
+            }
+
+
+            // Stop original webcam tracks.
+
+            if (cameraStream) {
+
+                cameraStream.getTracks().forEach(function(track) {
+
+                    track.stop();
+
+                });
+
+                cameraStream = null;
+
+            }
+
+
+            // Stop processed canvas tracks.
+
+            if (pipStream) {
+
+                pipStream.getTracks().forEach(function(track) {
+
+                    track.stop();
+
+                });
+
+                pipStream = null;
+
+            }
+
+
+            // Remove video sources.
+
+            cameraVideo.srcObject = null;
+
+            pipVideo.srcObject = null;
+
+
+            // Close Picture-in-Picture window.
+
+            if (document.pictureInPictureElement) {
+
+                document.exitPictureInPicture().catch(function() {});
+
+            }
+
+
+            // Clear output canvas.
+
+            ctx.clearRect(
+
+                0,
+
+                0,
+
+                outputCanvas.width,
+
+                outputCanvas.height
+
+            );
+
+
+            // Reset segmentation history.
+
+            previousMask = null;
+
+
+            // Reset application interface.
+
+            cameraMessage.style.display = "flex";
+
+            status.innerText = "Camera Offline";
+
+            startBtn.disabled = false;
+
+            stopBtn.disabled = true;
+
+            blurBtn.disabled = true;
+
+            pipBtn.disabled = true;
+
+
+        }
+
+
+
+        // =========================================
+        // 16. BUTTON EVENTS
+        // =========================================
+
+        startBtn.addEventListener("click", startCamera);
+
+        stopBtn.addEventListener("click", stopCamera);
+
+
+
+        // =========================================
+        // 17. CLEANUP
+        // =========================================
+
+        window.addEventListener("beforeunload", function() {
+
+            stopCamera();
+
+        });
+
+
+        // Update UI if the floating window is closed.
+
+        document.addEventListener(
+
+            "leavepictureinpicture",
+
+            function() {
+
+                console.log("Floating camera closed.");
+
+            }
+
+        );
+
+
+    </script>
+
+
+</body>
+
+</html>
